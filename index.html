@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>오늘 뭐 먹지? 🎰</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple SD Gothic Neo', sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        padding: 30px 20px;
+      }
+      .container {
+        background: white;
+        border-radius: 20px;
+        padding: 30px 24px;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        width: 100%;
+        max-width: 460px;
+        text-align: center;
+      }
+      h1 {
+        font-size: 24px;
+        color: #333;
+        margin-bottom: 20px;
+      }
+      .wheel-wrap {
+        position: relative;
+        width: 400px;
+        height: 430px;
+        margin: 0 auto;
+      }
+      .pointer {
+        position: absolute;
+        top: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 36px;
+        color: #ff4757;
+        z-index: 2;
+        filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+        line-height: 1;
+      }
+      canvas {
+        display: block;
+        margin: 30px auto 0;
+      }
+      .spin-btn {
+        margin-top: 20px;
+        padding: 14px 40px;
+        font-size: 18px;
+        font-weight: bold;
+        color: white;
+        background: linear-gradient(135deg, #ff6b6b, #ff4757);
+        border: none;
+        border-radius: 50px;
+        cursor: pointer;
+        box-shadow: 0 6px 20px rgba(255, 71, 87, 0.4);
+        transition:
+          transform 0.1s,
+          box-shadow 0.2s;
+      }
+      .spin-btn:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 24px rgba(255, 71, 87, 0.5);
+      }
+      .spin-btn:active:not(:disabled) {
+        transform: translateY(0);
+      }
+      .spin-btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+      .result {
+        margin-top: 20px;
+        min-height: 50px;
+        font-size: 28px;
+        font-weight: bold;
+        color: #333;
+        transition: transform 0.3s;
+      }
+      .result.pop {
+        animation: pop 0.5s ease-out;
+      }
+      @keyframes pop {
+        0% {
+          transform: scale(0.5);
+          opacity: 0;
+        }
+        60% {
+          transform: scale(1.15);
+        }
+        100% {
+          transform: scale(1);
+          opacity: 1;
+        }
+      }
+      .history {
+        margin-top: 30px;
+        border-top: 1px solid #eee;
+        padding-top: 20px;
+        text-align: left;
+      }
+      .history h3 {
+        font-size: 14px;
+        color: #888;
+        margin-bottom: 12px;
+        font-weight: 600;
+        text-align: center;
+      }
+      .history ul {
+        list-style: none;
+      }
+      .history li {
+        display: flex;
+        align-items: center;
+        padding: 10px 14px;
+        margin-bottom: 6px;
+        background: #f8f9fa;
+        border-radius: 10px;
+        font-size: 15px;
+      }
+      .history .emoji {
+        font-size: 20px;
+        margin-right: 10px;
+      }
+      .history .name {
+        flex: 1;
+        color: #333;
+        font-weight: 500;
+      }
+      .history .time {
+        color: #999;
+        font-size: 13px;
+      }
+      .history .empty {
+        text-align: center;
+        color: #bbb;
+        padding: 20px;
+        background: transparent;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>🎰 오늘 뭐 먹지?</h1>
+      <div class="wheel-wrap">
+        <div class="pointer">▼</div>
+        <canvas id="wheel" width="400" height="400"></canvas>
+      </div>
+      <button id="spinBtn" type="button" class="spin-btn">돌리기!</button>
+      <div id="result" class="result"></div>
+      <div class="history">
+        <h3>최근 결과</h3>
+        <ul id="historyList"></ul>
+      </div>
+    </div>
+
+    <script>
+      const menus = [
+        { name: '김치찌개', emoji: '🍲' },
+        { name: '된장찌개', emoji: '🥘' },
+        { name: '비빔밥', emoji: '🥗' },
+        { name: '불고기', emoji: '🥩' },
+        { name: '짜장면', emoji: '🍜' },
+        { name: '짬뽕', emoji: '🍲' },
+        { name: '탕수육', emoji: '🍤' },
+        { name: '마라탕', emoji: '🌶️' },
+        { name: '초밥', emoji: '🍣' },
+        { name: '돈까스', emoji: '🍱' },
+        { name: '우동', emoji: '🍜' },
+        { name: '라멘', emoji: '🍜' },
+        { name: '파스타', emoji: '🍝' },
+        { name: '피자', emoji: '🍕' },
+        { name: '햄버거', emoji: '🍔' },
+        { name: '샐러드', emoji: '🥗' },
+      ];
+
+      const colors = [
+        '#FF6B6B',
+        '#FFA07A',
+        '#FFD93D',
+        '#6BCB77',
+        '#4D96FF',
+        '#9B59B6',
+        '#FF6F91',
+        '#00C9A7',
+      ];
+
+      const canvas = document.getElementById('wheel');
+      const ctx = canvas.getContext('2d');
+      const spinBtn = document.getElementById('spinBtn');
+      const resultEl = document.getElementById('result');
+
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const radius = Math.min(cx, cy) - 8;
+      const sliceAngle = (Math.PI * 2) / menus.length;
+
+      let currentRotation = 0;
+      let spinning = false;
+      let audioCtx = null;
+
+      function drawWheel(rotation) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(rotation);
+
+        for (let i = 0; i < menus.length; i++) {
+          const start = i * sliceAngle;
+          const end = start + sliceAngle;
+
+          // Slice
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.arc(0, 0, radius, start, end);
+          ctx.closePath();
+          ctx.fillStyle = colors[i % colors.length];
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          // Text
+          ctx.save();
+          ctx.rotate(start + sliceAngle / 2);
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#fff';
+          ctx.font = 'bold 15px sans-serif';
+          ctx.shadowColor = 'rgba(0,0,0,0.3)';
+          ctx.shadowBlur = 2;
+          ctx.fillText(menus[i].emoji + ' ' + menus[i].name, radius - 14, 0);
+          ctx.restore();
+        }
+
+        ctx.restore();
+
+        // Outer border
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius + 2, 0, Math.PI * 2);
+        ctx.strokeStyle = '#333';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // Center hub
+        ctx.beginPath();
+        ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+        ctx.fillStyle = '#fff';
+        ctx.fill();
+        ctx.strokeStyle = '#333';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+
+      function getWinnerIndex(rotation) {
+        // Pointer is at 12 o'clock = 3π/2 in canvas coords (y-down, angle 0 = 3 o'clock, CW positive)
+        const TAU = Math.PI * 2;
+        const normalized = ((((3 * Math.PI) / 2 - rotation) % TAU) + TAU) % TAU;
+        return Math.floor(normalized / sliceAngle);
+      }
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+      }
+
+      function playTick() {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.type = 'square';
+        osc.frequency.value = 900;
+        gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.04);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.05);
+      }
+
+      function playDing() {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.setValueAtTime(1320, now + 0.12);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+        osc.start(now);
+        osc.stop(now + 0.65);
+      }
+
+      function spin() {
+        if (spinning) return;
+        spinning = true;
+        spinBtn.disabled = true;
+        resultEl.textContent = '';
+        resultEl.classList.remove('pop');
+
+        ensureAudio();
+
+        const duration = 4000;
+        const startTime = performance.now();
+        const startRotation = currentRotation;
+        const extraTurns = 5 + Math.random() * 3; // 5~8 turns
+        const targetRotation =
+          startRotation + extraTurns * Math.PI * 2 + Math.random() * Math.PI * 2;
+
+        let lastTickRotation = startRotation;
+
+        function animate(now) {
+          const elapsed = now - startTime;
+          const t = Math.min(elapsed / duration, 1);
+          const eased = 1 - Math.pow(1 - t, 3); // ease-out cubic
+          currentRotation = startRotation + (targetRotation - startRotation) * eased;
+
+          // Tick when crossing slice boundaries
+          while (currentRotation - lastTickRotation >= sliceAngle) {
+            playTick();
+            lastTickRotation += sliceAngle;
+          }
+
+          drawWheel(currentRotation);
+
+          if (t < 1) {
+            requestAnimationFrame(animate);
+          } else {
+            spinning = false;
+            spinBtn.disabled = false;
+            const idx = getWinnerIndex(currentRotation);
+            const winner = menus[idx];
+            showResult(winner);
+            addHistory(winner);
+            playDing();
+          }
+        }
+        requestAnimationFrame(animate);
+      }
+
+      function showResult(menu) {
+        resultEl.textContent = `${menu.emoji} ${menu.name}!`;
+        // Force reflow to restart animation
+        void resultEl.offsetWidth;
+        resultEl.classList.add('pop');
+      }
+
+      function addHistory(menu) {
+        const list = JSON.parse(localStorage.getItem('foodHistory') || '[]');
+        list.unshift({ name: menu.name, emoji: menu.emoji, time: Date.now() });
+        const trimmed = list.slice(0, 5);
+        localStorage.setItem('foodHistory', JSON.stringify(trimmed));
+        renderHistory();
+      }
+
+      function renderHistory() {
+        const list = JSON.parse(localStorage.getItem('foodHistory') || '[]');
+        const ul = document.getElementById('historyList');
+        ul.innerHTML = '';
+        if (list.length === 0) {
+          const li = document.createElement('li');
+          li.className = 'empty';
+          li.textContent = '아직 결과가 없어요. 룰렛을 돌려보세요!';
+          ul.appendChild(li);
+          return;
+        }
+        list.forEach((item) => {
+          const d = new Date(item.time);
+          const hh = String(d.getHours()).padStart(2, '0');
+          const mm = String(d.getMinutes()).padStart(2, '0');
+          const li = document.createElement('li');
+          li.innerHTML = `
+        <span class="emoji">${item.emoji}</span>
+        <span class="name">${item.name}</span>
+        <span class="time">${hh}:${mm}</span>
+      `;
+          ul.appendChild(li);
+        });
+      }
+
+      spinBtn.addEventListener('click', spin);
+      drawWheel(0);
+      renderHistory();
+    </script>
+  </body>
+</html>
